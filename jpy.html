@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFCF6">
+<title>日圓換算</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Huninn&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#FFFCF6; --card:#FFFFFF; --ink:#3E3A39; --soft:#7A7472; --line:#E3DDD8;
+  --coral:#F2A497; --yellow:#F6D27A; --water:#A8D3E6; --green:#B9DAA5;
+  --k1000:#F6D27A; --k5000:#A8D3E6; --k10000:#F2A497; --k50000:#B9DAA5;
+  --key:#FFFFFF; --keyop:#F3EEE9;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#24211F; --card:#2E2A28; --ink:#F3EEE9; --soft:#B5ADA8; --line:#4A4441;
+    --key:#332F2C; --keyop:#3D3835; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#24211F; --card:#2E2A28; --ink:#F3EEE9; --soft:#B5ADA8; --line:#4A4441;
+  --key:#332F2C; --keyop:#3D3835; color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:"Huninn","PingFang TC","Microsoft JhengHei",sans-serif;
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.app{max-width:440px;height:100%;margin:0 auto;display:flex;flex-direction:column;padding:10px 16px 14px}
+
+/* 匯率列 */
+.rate{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.88rem;color:var(--soft)}
+.rate button{font:inherit;color:var(--ink);background:var(--card);border:2.5px solid var(--ink);border-radius:999px;padding:3px 12px;cursor:pointer}
+.rate b{color:var(--ink);font-weight:normal}
+.rate .back{color:var(--ink);text-decoration:none;border:2.5px solid var(--ink);border-radius:999px;padding:3px 10px;background:var(--card);flex:none}
+#rateTxt{flex:1;text-align:center;font-size:.82rem}
+
+/* 顯示區 */
+.screen{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:8px 2px 12px;min-height:0}
+.expr{min-height:1.3em;text-align:right;color:var(--soft);font-size:1rem;overflow-x:auto;white-space:nowrap}
+.from,.to{display:flex;align-items:baseline;justify-content:flex-end;gap:10px}
+.cur{font-size:1rem;color:var(--soft);flex:none}
+.from .num{font-size:clamp(2.4rem,13vw,3.4rem);line-height:1.1;font-variant-numeric:tabular-nums;word-break:break-all;text-align:right}
+.to{border-top:3px solid var(--ink);padding-top:8px}
+.to .num{font-size:clamp(2rem,10vw,2.8rem);line-height:1.1;font-variant-numeric:tabular-nums;text-align:right}
+.to .num.zero{color:var(--soft)}
+.card-line{text-align:right;font-size:.85rem;color:var(--soft)}
+.swap{align-self:flex-end;font:inherit;font-size:.85rem;color:var(--ink);background:var(--card);border:2.5px solid var(--ink);border-radius:999px;padding:3px 12px;cursor:pointer}
+
+/* 紙鈔快捷鍵 */
+.notes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.note{font:inherit;color:#3E3A39;border:2.5px solid #3E3A39;border-radius:10px;padding:8px 0 6px;cursor:pointer;position:relative;overflow:hidden}
+.note::before,.note::after{content:"";position:absolute;width:7px;height:7px;border:1.5px solid #3E3A39;border-radius:50%;top:6px;opacity:.35}
+.note::before{left:4px}.note::after{right:4px}
+.note b{display:block;font-weight:normal;font-size:1.05rem}
+.note small{font-size:.68rem;opacity:.75}
+.n1{background:var(--k1000)}.n5{background:var(--k5000)}.n10{background:var(--k10000)}.n50{background:var(--k50000)}
+
+/* 鍵盤 */
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.k{font:inherit;font-size:1.6rem;color:var(--ink);background:var(--key);border:2.5px solid var(--ink);border-radius:16px;height:clamp(52px,8.5vh,66px);cursor:pointer;touch-action:manipulation}
+.k.op{background:var(--keyop);font-size:1.3rem}
+.k.plus{background:var(--yellow);color:#3E3A39}
+.k.eq{background:var(--coral);color:#3E3A39;grid-row:span 2;height:auto}
+.k:active{transform:translateY(2px)}
+.k:focus-visible,.note:focus-visible,button:focus-visible{outline:3px dashed var(--ink);outline-offset:2px}
+
+/* 設定面板 */
+.sheet-bg{position:fixed;inset:0;background:rgba(36,33,31,.55);display:none;z-index:10}
+.sheet-bg.on{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;background:var(--paper);border-top:3px solid var(--ink);border-radius:22px 22px 0 0;
+  padding:16px 18px calc(18px + env(safe-area-inset-bottom,0px));max-height:85vh;overflow:auto;transform:translateY(105%);visibility:hidden;
+  transition:transform .25s,visibility 0s .25s;-webkit-user-select:text;user-select:text}
+.sheet.on{transform:none;visibility:visible;transition:transform .25s}
+.sheet-in{max-width:440px;margin:0 auto}
+.sheet h2{font-weight:normal;font-size:1.15rem;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+.x{font:inherit;width:32px;height:32px;border-radius:50%;border:2.5px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:14px;font-size:.85rem;color:var(--soft)}
+.field input{font:inherit;font-size:18px;color:var(--ink);background:var(--card);border:2.5px solid var(--ink);border-radius:12px;padding:6px 10px;width:100%}
+.row{display:flex;gap:8px;align-items:center}
+.btn{font:inherit;color:#3E3A39;background:var(--green);border:2.5px solid var(--ink);border-radius:999px;padding:6px 16px;cursor:pointer}
+.btn.plain{background:var(--card);color:var(--ink)}
+.hint{font-size:.8rem;color:var(--soft);margin:4px 0 0;line-height:1.5}
+.seg{display:inline-flex;border:2.5px solid var(--ink);border-radius:999px;overflow:hidden}
+.seg button{font:inherit;font-size:.85rem;border:0;background:var(--card);color:var(--ink);padding:4px 12px;cursor:pointer}
+.seg button+button{border-left:2.5px solid var(--ink)}
+.seg button.on{background:var(--yellow);color:#3E3A39}
+table{width:100%;border-collapse:collapse;font-size:.95rem;font-variant-numeric:tabular-nums}
+td{padding:7px 4px;border-top:2px dashed var(--line)}
+td:last-child{text-align:right}
+.status{font-size:.8rem;min-height:1.2em;margin-top:6px}
+@media (prefers-reduced-motion: reduce){ .sheet,.sheet.on{transition:none} }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="rate">
+    <a class="back" href="./" aria-label="回到行程網站">← 行程</a>
+    <span id="rateTxt">1 台幣 ＝ <b>–</b> 日圓</span>
+    <button id="openSet" aria-label="設定匯率">匯率設定</button>
+  </div>
+
+  <div class="screen" aria-live="polite">
+    <div class="expr" id="expr"></div>
+    <div class="from"><span class="cur" id="fromCur">日圓</span><span class="num" id="fromNum">0</span></div>
+    <div class="to"><span class="cur" id="toCur">台幣</span><span class="num zero" id="toNum">0</span></div>
+    <div class="card-line" id="cardLine"></div>
+    <button class="swap" id="swap">改成 台幣 → 日圓</button>
+  </div>
+
+  <div class="notes" id="notes">
+    <button class="note n1" data-add="500"><b>500</b><small>＋500 硬幣</small></button>
+    <button class="note n5" data-add="1000"><b>1,000</b><small>＋1千</small></button>
+    <button class="note n10" data-add="5000"><b>5,000</b><small>＋5千</small></button>
+    <button class="note n50" data-add="10000"><b>10,000</b><small>＋1萬</small></button>
+  </div>
+
+  <div class="pad" id="pad">
+    <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k op" data-k="back" aria-label="刪除一位">⌫</button>
+    <button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button><button class="k op" data-k="clear">C</button>
+    <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k eq" data-k="eq">＝</button>
+    <button class="k" data-k="000">000</button><button class="k" data-k="0">0</button><button class="k plus" data-k="plus" aria-label="加總">＋</button>
+  </div>
+</div>
+
+<div class="sheet-bg" id="bg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="匯率設定"><div class="sheet-in">
+  <h2>匯率設定<button class="x" id="close" aria-label="關閉">×</button></h2>
+
+  <div class="field">
+    <span>1 台幣 ＝ 幾日圓</span>
+    <div class="row"><input id="rateIn" inputmode="decimal" placeholder="例如 4.75"><button class="btn" id="saveRate">儲存</button></div>
+    <p class="hint">建議填你換錢時的匯率：換到的日圓 ÷ 付出的台幣。例如 10,000 台幣換到 47,500 日圓，就填 4.75。</p>
+  </div>
+
+  <div class="field">
+    <span>或用換錢的金額自動算</span>
+    <div class="row"><input id="twdPaid" inputmode="numeric" placeholder="付出台幣"><input id="krwGot" inputmode="numeric" placeholder="換到日圓"></div>
+    <div class="row" style="margin-top:6px"><button class="btn plain" id="calcRate">用這組算出匯率</button></div>
+  </div>
+
+  <div class="field">
+    <span>網路即時匯率（需要網路）</span>
+    <div class="row"><button class="btn plain" id="fetchRate">抓今天的匯率</button></div>
+    <div class="status" id="fetchStatus"></div>
+    <p class="hint">這是國際中間價，實際換錢或刷卡通常會比這個差一點。</p>
+  </div>
+
+  <div class="field">
+    <span>刷卡海外手續費</span>
+    <div class="row"><input id="feeIn" inputmode="decimal" placeholder="1.5" style="max-width:120px"> <span>%</span>
+      <div class="seg" id="feeSeg" style="margin-left:auto"><button data-v="1">顯示</button><button data-v="0">不顯示</button></div></div>
+  </div>
+
+  <div class="field">
+    <span>常用金額對照</span>
+    <table id="tbl"></table>
+  </div>
+</div></div>
+
+<script>
+const KEY = "jpy-tool";
+let S = {rate: 0, rateFrom: "", fee: 1.5, showFee: true, dir: "k2t"};
+try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch(e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+const $ = id => document.getElementById(id);
+
+let items = [];   // 已加總的金額
+let cur = "";     // 正在輸入的數字
+
+const fmt = (n, d = 0) => n.toLocaleString("zh-TW", {maximumFractionDigits: d, minimumFractionDigits: 0});
+const total = () => items.reduce((a, b) => a + b, 0) + (Number(cur) || 0);
+function convert(v){
+  if (!S.rate) return null;
+  return S.dir === "k2t" ? v / S.rate : v * S.rate;
+}
+function render(){
+  const k2t = S.dir === "k2t";
+  $("fromCur").textContent = k2t ? "日圓" : "台幣";
+  $("toCur").textContent = k2t ? "台幣" : "日圓";
+  $("swap").textContent = k2t ? "改成 台幣 → 日圓" : "改成 日圓 → 台幣";
+  $("notes").style.visibility = k2t ? "visible" : "hidden";
+  const t = total();
+  $("fromNum").textContent = fmt(t);
+  $("expr").textContent = items.length ? items.map(n => fmt(n)).join(" ＋ ") + (cur ? " ＋ " + fmt(Number(cur)) : " ＋") : "";
+  const r = convert(t), to = $("toNum");
+  if (r === null) { to.textContent = "先設定匯率"; to.classList.add("zero"); $("cardLine").textContent = ""; }
+  else {
+    to.textContent = fmt(r, k2t ? (r < 100 ? 1 : 0) : 0);
+    to.classList.toggle("zero", t === 0);
+    $("cardLine").textContent = k2t && S.showFee && t > 0 && S.fee > 0 ? `刷卡約 ${fmt(r * (1 + S.fee / 100))} 台幣（含 ${S.fee}% 手續費）` : "";
+  }
+  $("rateTxt").innerHTML = S.rate ? `1 台幣 ＝ <b>${fmt(S.rate, 2)}</b> 日圓${S.rateFrom ? `・${S.rateFrom}` : ""}` : "還沒設定匯率";
+  renderTable();
+}
+function press(k){
+  if (k === "clear") { items = []; cur = ""; }
+  else if (k === "back") { if (cur) cur = cur.slice(0, -1); else if (items.length) cur = String(items.pop()); }
+  else if (k === "plus") { if (cur) { items.push(Number(cur)); cur = ""; } }
+  else if (k === "eq") { const t = total(); items = []; cur = t ? String(t) : ""; }
+  else { if ((cur + k).replace(/^0+/, "").length > 10) return; cur = (cur + k).replace(/^0+(?=\d)/, ""); if (cur === "0" || cur === "000") cur = ""; }
+  render();
+}
+$("pad").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (b) { press(b.dataset.k); if (navigator.vibrate) navigator.vibrate(8); } });
+$("notes").addEventListener("click", e => {
+  const b = e.target.closest("[data-add]"); if (!b) return;
+  cur = String((Number(cur) || 0) + Number(b.dataset.add)); render();
+  if (navigator.vibrate) navigator.vibrate(8);
+});
+$("swap").addEventListener("click", () => { S.dir = S.dir === "k2t" ? "t2k" : "k2t"; items = []; cur = ""; save(); render(); });
+document.addEventListener("keydown", e => {
+  if ($("sheet").classList.contains("on")) return;
+  if (/^\d$/.test(e.key)) press(e.key);
+  else if (e.key === "Backspace") press("back");
+  else if (e.key === "Escape") press("clear");
+  else if (e.key === "+") press("plus");
+  else if (e.key === "Enter" || e.key === "=") press("eq");
+});
+
+// 設定面板
+const open = () => { $("bg").classList.add("on"); $("sheet").classList.add("on"); $("rateIn").value = S.rate || ""; $("feeIn").value = S.fee; seg(); };
+const close = () => { $("bg").classList.remove("on"); $("sheet").classList.remove("on"); };
+$("openSet").addEventListener("click", open); $("close").addEventListener("click", close); $("bg").addEventListener("click", close);
+function setRate(v, from){ v = Number(v); if (!(v > 1 && v < 500)) return false; S.rate = Math.round(v * 100) / 100; S.rateFrom = from; save(); render(); return true; }
+$("saveRate").addEventListener("click", () => { if (setRate($("rateIn").value, "自己設定")) close(); else $("rateIn").focus(); });
+$("calcRate").addEventListener("click", () => {
+  const t = Number($("twdPaid").value.replace(/\D/g, "")), k = Number($("krwGot").value.replace(/\D/g, ""));
+  if (!t) return $("twdPaid").focus(); if (!k) return $("krwGot").focus();
+  if (setRate(k / t, "換錢匯率")) { $("rateIn").value = S.rate; close(); }
+});
+$("fetchRate").addEventListener("click", async () => {
+  const st = $("fetchStatus"); st.textContent = "抓取中…";
+  const srcs = [
+    async () => { const r = await fetch("https://open.er-api.com/v6/latest/TWD"); const j = await r.json(); return j.rates && j.rates.JPY; },
+    async () => { const r = await fetch("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/twd.json"); const j = await r.json(); return j.twd && j.twd.jpy; }
+  ];
+  for (const f of srcs) {
+    try { const v = await f(); if (v && setRate(v, `網路匯率 ${new Date().toLocaleDateString("zh-TW", {month: "numeric", day: "numeric"})}`)) { st.textContent = `已更新：1 台幣 ＝ ${fmt(S.rate, 2)} 日圓`; $("rateIn").value = S.rate; return; } } catch(e) {}
+  }
+  st.textContent = "抓不到匯率，請確認有網路，或直接手動輸入。";
+});
+$("feeIn").addEventListener("input", () => { const v = Number($("feeIn").value); if (v >= 0 && v < 10) { S.fee = v; save(); render(); } });
+function seg(){ document.querySelectorAll("#feeSeg button").forEach(b => b.classList.toggle("on", (b.dataset.v === "1") === S.showFee)); }
+$("feeSeg").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; S.showFee = b.dataset.v === "1"; save(); seg(); render(); });
+function renderTable(){
+  if (!S.rate) { $("tbl").innerHTML = `<tr><td>先設定匯率</td><td></td></tr>`; return; }
+  $("tbl").innerHTML = [100, 500, 1000, 3000, 5000, 10000, 30000, 50000]
+    .map(k => `<tr><td>${fmt(k)} 日圓</td><td>${fmt(k / S.rate, k / S.rate < 100 ? 1 : 0)} 台幣</td></tr>`).join("");
+}
+render();
+if (!S.rate) open();
+</script>
+</body>
+</html>
