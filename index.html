@@ -261,7 +261,7 @@ details.detail summary{cursor:pointer;color:var(--ink-soft);font-size:.85rem;mar
 .mtag.twd{background:#F9DCD6}
 /* 共同記帳 */
 .sync{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:var(--line);border-radius:var(--r-md);background:#fff;padding:8px 12px;margin-bottom:14px;font-size:.85rem}
-.sync .dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);background:#ccc;flex:none}
+.sync .dot{margin-top:0;width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);background:#ccc;flex:none}
 .sync.ok .dot{background:var(--green)}.sync.wait .dot{background:var(--yellow)}.sync.err .dot{background:var(--coral)}
 .sync span.txt{flex:1;min-width:140px}
 .btn.small{padding:2px 12px;font-size:.82rem;border-width:2.5px}
@@ -596,7 +596,7 @@ const SEED = {"tabs": {"每日主題": [], "每日行程": [], "航班": [], "�
 const WD = ["週日","週一","週二","週三","週四","週五","週六"];
 const W1 = ["日","一","二","三","四","五","六"];
 const DAYCOL = ["#F9DCD6","#E3F0F6","#E8F1E0","#FBEFD0"];
-let DB = null, START = new Date(2026, 11, 10), days = [], DATES = [], DAYN = [], PLAN = [], PACK = [], SHOP = [], PEOPLE = [], CAT_ORDER = [];
+let DB = null, START = new Date(2027, 1, 9), days = [], DATES = [], DAYN = [], PLAN = [], PACK = [], SHOP = [], PEOPLE = [], CAT_ORDER = [];
 
 const KEY = "kansai-2027-check";
 let saved = {};
@@ -606,7 +606,7 @@ const view = document.getElementById("dayView");
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 const linkify = t => esc(t).replace(/https?:\/\/[^\s<]+/g, u =>
-  `<a class="map-btn" href="${u}" target="_blank" rel="noopener">${/kkday/.test(u) ? "KKday 票券" : /tigerair/.test(u) ? "虎航官網" : /naver/.test(u) ? "Naver 地圖" : /google\.[^/]+\/maps|goo\.gl|maps\.app/.test(u) ? "Google 地圖" : /jorudan|navitime|transit/.test(u) ? "轉乘查詢" : "開啟連結"}</a>`);
+  `<a class="map-btn" href="${u}" target="_blank" rel="noopener">${/kkday/.test(u) ? "KKday 票券" : /tigerair/.test(u) ? "虎航官網" : /google\.[^/]+\/maps|goo\.gl|maps\.app/.test(u) ? "Google 地圖" : /jorudan|navitime|transit/.test(u) ? "轉乘查詢" : "開啟連結"}</a>`);
 const bubble = `<svg class="bubble" viewBox="0 0 44 44" aria-hidden="true">
   <rect x="5" y="9" width="34" height="28" rx="12" fill="#F2A497" stroke="#3E3A39" stroke-width="3"/>
   <circle cx="16" cy="22" r="2.5" fill="#3E3A39"/><circle cx="28" cy="22" r="2.5" fill="#3E3A39"/>
@@ -632,6 +632,13 @@ const dayIcon = `<svg viewBox="0 0 72 56" aria-hidden="true">
   <path d="M3 40 h66" stroke="#3E3A39" stroke-width="3"/><path d="M4 40 h64 v1 q0 11-14 11 h-36 q-14 0-14-11z" fill="#A8D3E6"/>
   <circle cx="54" cy="16" r="6" fill="#F6D27A" stroke="#3E3A39" stroke-width="2.5"/></svg>`;
 
+// 沒填「到下個點地圖」時，自動用 Google 地圖規劃路線（優先用日文名稱，比較好搜尋）
+function gmapDir(a, b){
+  const place = x => String(x.ko || x.name || "").trim();
+  if (!place(a) || !place(b)) return "";
+  const mode = /步行|走路/.test(a.move) ? "walking" : /計程車|開車/.test(a.move) ? "driving" : "transit";
+  return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(place(a))}&destination=${encodeURIComponent(place(b))}&travelmode=${mode}`;
+}
 const doneKey = (i, s) => s.id;
 const toMin = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : null; };
 function nowInfo(){
@@ -686,12 +693,14 @@ function show(i, quiet){
           ${isDone ? `<span class="stamp${popKey === dk ? " pop" : ""}">去過了</span>` : ""}
         </div></div>
       </li>`;
-      const hasLeg = s.move || s.moveTime || s.map;
+      const nx = d.stops[k + 1];
+      const mapUrl = s.map || (nx ? gmapDir(s, nx) : "");
+      const hasLeg = s.move || s.moveTime || mapUrl;
       const leg = hasLeg && k < d.stops.length - 1 ? `
       <li class="leg"><div></div><div class="move">
         ${s.move ? `<span class="tag t-${esc(s.move)}">${esc(s.move)}</span>` : ""}
         ${s.moveTime ? `約 ${esc(s.moveTime)}` : ""}
-        ${s.map ? `<a class="map-btn" href="${esc(s.map)}" target="_blank" rel="noopener">導航</a>` : ""}
+        ${mapUrl ? `<a class="map-btn" href="${esc(mapUrl)}" target="_blank" rel="noopener">Google 導航</a>` : ""}
       </div></li>` : "";
       return stop + leg;
     }).join("") + `</ol>`;
@@ -1275,7 +1284,7 @@ function migrateLegacy(){
 }
 function applyDB(){
   const S = DB.settings || {}, T = DB.tabs || {};
-  START = parseD(S["出發日期"]) || parseD((T["每日行程"] || [])[0] && T["每日行程"][0]["日期"]) || new Date(2026, 11, 10);
+  START = parseD(S["出發日期"]) || parseD((T["每日行程"] || [])[0] && T["每日行程"][0]["日期"]) || new Date(2027, 1, 9);
   const idx = d => { const x = parseD(d); return x ? Math.round((x - START) / 86400000) : -1; };
   const itin = T["每日行程"] || [], th = T["每日主題"] || [];
   let n = parseInt(S["天數"], 10) || 0;
