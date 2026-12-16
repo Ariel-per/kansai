@@ -154,6 +154,8 @@ h2 svg{width:30px;height:30px}
 .mini input:checked::after{content:"✓";font-size:12px;line-height:1}
 .mini input:checked+span{text-decoration:line-through;color:var(--ink-soft)}
 .tm small{display:block;color:var(--ink-soft);font-size:.75rem}
+.tm small.alt{font-size:.7rem;white-space:nowrap}
+.tm small.dep{margin-top:2px}
 
 
 /* 完成／現在 */
@@ -684,6 +686,15 @@ function gmapDir(a, b){
   const mode = /步行|走路/.test(a.move) ? "walking" : /計程車|開車/.test(a.move) ? "driving" : "transit";
   return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(place(a))}&destination=${encodeURIComponent(place(b))}&travelmode=${mode}`;
 }
+// 時間欄可以填兩個候選時間，例如「11:35/12:05」，會分行顯示成「11:35」「或 12:05」
+const tParts = t => String(t || "").split(/\s*(?:[\/／、,，]|或)\s*/).map(x => x.trim()).filter(Boolean);
+function tmHtml(arr, dep){
+  const a = tParts(arr), d = tParts(dep);
+  let h = a.length ? esc(a[0]) + a.slice(1).map(x => `<small class="alt">或 ${esc(x)}</small>`).join("") : "";
+  if (d.length && String(dep).trim() !== String(arr).trim())
+    h += `<small class="dep">${esc(d[0])} 走</small>` + d.slice(1).map(x => `<small class="alt">或 ${esc(x)}</small>`).join("");
+  return h;
+}
 const doneKey = (i, s) => s.id;
 const toMin = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : null; };
 function nowInfo(){
@@ -761,7 +772,7 @@ function show(i, quiet){
       const dk = doneKey(i, s), isDone = !!s.done, isNow = nw && nw.day === i && nw.stop === k, isOpen = isDone ? openSet.has(dk) : !closedSet.has(dk);
       const stop = `
       <li class="${[s.must && "must", isDone && "done", isNow && "now", isOpen && "open", s.plan === "B" && "plan-b"].filter(Boolean).join(" ")}" data-key="${esc(dk)}">
-        <div class="tm">${esc(s.arr)}${s.dep && s.dep !== s.arr ? `<small>${esc(s.dep)} 走</small>` : ""}</div>
+        <div class="tm">${tmHtml(s.arr, s.dep)}</div>
         <div class="stop"><div class="box">
           <button class="done-btn" data-done="${esc(dk)}" aria-pressed="${isDone}" aria-label="標記${esc(s.name)}為已完成"></button>
           <div class="nm">${esc(s.name)}${s.must ? `<span class="must-badge">必去</span>` : ""}${s.plan === "B" ? (s.chg ? `<span class="plan-badge chg">B 調整</span>` : `<span class="plan-badge">B 新增</span>`) : ""}${isNow ? `<span class="now-badge">現在</span>` : ""}${s.todo.length ? `<span class="hint">清單 ${s.todo.length}</span>` : ""}<span class="spent" data-spent="${esc(`${i}|${s.name}`)}"></span><span class="chev" aria-hidden="true">▼</span></div>
