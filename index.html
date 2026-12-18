@@ -401,6 +401,7 @@ details.detail summary{cursor:pointer;color:var(--ink-soft);font-size:.85rem;mar
   *,*::before,*::after{animation:none!important;transition:none!important}
   html{scroll-behavior:auto}
 }
+.cfg-hint{margin:0 0 8px;padding:8px 10px;border-radius:12px;background:#FBEFD0;font-size:.8rem;line-height:1.5}
 </style>
 </head>
 <body>
@@ -561,13 +562,14 @@ details.detail summary{cursor:pointer;color:var(--ink-soft);font-size:.85rem;mar
     <div class="sync" id="sync"><span class="dot"></span><span class="txt" id="syncTxt">尚未連線</span><button class="btn small plain" id="syncNow">同步</button><button class="btn small plain" id="setBtn">設定</button></div>
 
     <div class="card set-card" id="setCard">
-      <label>記帳網址（Apps Script）<input id="cfgUrl" placeholder="https://script.google.com/macros/s/……/exec"></label>
+      <p class="cfg-hint" id="cfgHint" hidden>已從邀請連結帶入同步網址，請輸入通關密碼後按「儲存並連線」。</p>
+      <label>同步網址（Apps Script）<input id="cfgUrl" placeholder="https://script.google.com/macros/s/……/exec"></label>
       <label>通關密碼<input id="cfgPass" type="password" autocomplete="off"></label>
       <label>我是誰（預設付款人）<select id="cfgMe"></select></label>
       <div style="font-size:.75rem;color:var(--ink-soft)">成員（點 × 移除）</div>
       <div class="chips2" id="memChips"></div>
       <div class="row2"><input id="memNew" placeholder="新增成員名字"><button class="btn small" id="memAdd">加入</button></div>
-      <p style="text-align:right;margin:10px 0 0"><button class="btn small" id="cfgSave">儲存並連線</button></p>
+      <p style="display:flex;justify-content:space-between;gap:8px;margin:10px 0 0"><button class="btn small plain" id="cfgInvite">分享邀請連結</button><button class="btn small" id="cfgSave">儲存並連線</button></p>
     </div>
 
     <div class="card migr" id="migr"><div id="migrTxt"></div><p style="text-align:right;margin:8px 0 0"><button class="btn small" id="migrGo">上傳到共同帳本</button></p></div>
@@ -648,6 +650,16 @@ let DB = null, START = new Date(2027, 1, 9), days = [], DATES = [], DAYN = [], P
 const KEY = "kansai-2027-check";
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e) {}
+// 邀請連結：網址後面的 #sync=… 會存到這支手機，然後從網址列拿掉（同步網址不用寫在程式碼裡）
+let JOINED = false;
+try {
+  const su = new URLSearchParams(location.hash.slice(1)).get("sync");
+  if (su && /^https:\/\/script\.google(usercontent)?\.com\//.test(su)) {
+    saved.apiUrl = su.trim(); JOINED = true;
+    localStorage.setItem(KEY, JSON.stringify(saved));
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+} catch(e) {}
 const rail = document.getElementById("rail");
 const view = document.getElementById("dayView");
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -1267,6 +1279,15 @@ function renderSplit(){
     if (memDraft && JSON.stringify(memDraft) !== before) QUEUE.push({op: "setMembers", members: memDraft}), saveQ();
     card.classList.remove("on"); renderMoney(); sync();
   });
+  document.getElementById("cfgInvite").addEventListener("click", async () => {
+    const u = document.getElementById("cfgUrl").value.trim() || cfg().url;
+    if (!/^https:\/\/script\.google/.test(u)) { alert("請先填入同步網址（https://script.google.com/…/exec）。"); return; }
+    const link = location.origin + location.pathname + "#sync=" + encodeURIComponent(u);
+    const title = (DB.settings || {})["旅程名稱"] || document.title;
+    try { if (navigator.share) { await navigator.share({title, text: title + "（打開後輸入通關密碼）", url: link}); return; } } catch(e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(link); alert("邀請連結已複製，貼給同行的人就可以了。\n（通關密碼請另外告訴他們）"); }
+    catch(e) { prompt("複製這個邀請連結：", link); }
+  });
   document.getElementById("syncNow").addEventListener("click", sync);
   // 換匯
   document.getElementById("fWho").addEventListener("change", e => e.target.dataset.touched = "1");
@@ -1302,6 +1323,10 @@ function renderSplit(){
     document.body.appendChild(a); a.click(); a.remove();
   });
   if (!cfg().url || !cfg().pass) card.classList.add("on"), (memDraft = [...members_()]), document.getElementById("cfgUrl").value = cfg().url, drawMem();
+  if (JOINED) {
+    document.getElementById("cfgHint").hidden = false;
+    setTimeout(() => { document.getElementById("money").scrollIntoView({behavior: "smooth"}); if (!cfg().pass) document.getElementById("cfgPass").focus({preventScroll: true}); }, 400);
+  }
   window.addEventListener("online", sync);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sync(); });
   setInterval(() => { if (document.visibilityState === "visible") sync(); }, 60000);
