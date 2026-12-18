@@ -651,11 +651,14 @@ const KEY = "kansai-2027-check";
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e) {}
 // 邀請連結：網址後面的 #sync=… 會存到這支手機，然後從網址列拿掉（同步網址不用寫在程式碼裡）
+// 只取出 https://script.google.com/…/exec 那一段，前後多複製到的文字都丟掉
+const cleanApi = t => { const m = /https:\/\/script\.google(?:usercontent)?\.com\/[^\s#&"'<>，。、]+/.exec(String(t || "")); return m ? m[0] : ""; };
+if (saved.apiUrl && saved.apiUrl !== cleanApi(saved.apiUrl)) { saved.apiUrl = cleanApi(saved.apiUrl); try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch(e) {} }
 let JOINED = false;
 try {
-  const su = new URLSearchParams(location.hash.slice(1)).get("sync");
-  if (su && /^https:\/\/script\.google(usercontent)?\.com\//.test(su)) {
-    saved.apiUrl = su.trim(); JOINED = true;
+  const su = cleanApi(new URLSearchParams(location.hash.slice(1)).get("sync"));
+  if (su) {
+    saved.apiUrl = su; JOINED = true;
     localStorage.setItem(KEY, JSON.stringify(saved));
     history.replaceState(null, "", location.pathname + location.search);
   }
@@ -1014,10 +1017,14 @@ function members_(){
 }
 async function call_(body){
   const c = cfg();
-  const r = await fetch(c.url, {method: "POST", body: JSON.stringify({...body, pass: c.pass})});
-  return r.json();
+  let r;
+  try { r = await fetch(c.url, {method: "POST", body: JSON.stringify({...body, pass: c.pass})}); }
+  catch(e) { throw new Error(navigator.onLine ? "連不到同步網址，請確認網址是 …/exec 結尾，且部署時存取權選「所有人」" : "手機沒有網路"); }
+  const txt = await r.text();
+  try { return JSON.parse(txt); }
+  catch(e) { throw new Error(/登入|sign in|Sign in|授權|authoriz/i.test(txt) ? "Apps Script 需要重新授權：到試算表選單「旅行網站」→「產生邀請連結」按允許，再部署新版本" : "Apps Script 回應錯誤，請確認已「部署 → 管理部署作業 → 新版本」"); }
 }
-let again = false, lastSig = "";
+let again = false, lastSig = "", lastErr = "";
 async function sync(){
   const c = cfg();
   if (!c.url || !c.pass) { syncState = "none"; renderSync(); return; }
@@ -1037,9 +1044,10 @@ async function sync(){
     }
     if (res.tabs && !QUEUE.length) { DB = {tabs: res.tabs, settings: res.settings || {}, checks: res.checks || {}, server: true}; saveDB(); }
     LED = {entries: res.entries || [], members: res.members || [], at: Date.now()}; saveL();
-    syncState = "ok";
+    syncState = "ok"; lastErr = "";
   } catch(err) {
-    syncState = /密碼/.test(err.message) ? "pass" : "off";
+    lastErr = String(err && err.message || err);
+    syncState = /密碼/.test(lastErr) ? "pass" : "off";
   }
   syncing = false;
   applyDB(); renderAll(true);
@@ -1091,7 +1099,7 @@ function renderSync(){
   const at = LED.at ? new Date(LED.at).toTimeString().slice(0, 5) : "";
   t.textContent = syncState === "busy" ? "同步中…" :
     syncState === "ok" ? `已同步${at ? `・${at} 更新` : ""}` :
-    syncState === "off" ? `離線中${n ? `，${n} 筆等待上傳` : ""}，有網路會自動補上` :
+    syncState === "off" ? (navigator.onLine && lastErr && lastErr !== "手機沒有網路" ? `同步失敗${n ? `（${n} 筆等待上傳）` : ""}：${lastErr}` : `離線中${n ? `，${n} 筆等待上傳` : ""}，有網路會自動補上`) :
     syncState === "pass" ? "通關密碼錯誤，請到「設定」修改" : "尚未連線：請按「設定」填入網址和通關密碼";
 }
 function memberOpts(sel, val){
@@ -1271,7 +1279,7 @@ function renderSplit(){
     memDraft = memDraft.filter(m => m !== b.dataset.mdel); drawMem();
   });
   document.getElementById("cfgSave").addEventListener("click", () => {
-    saved.apiUrl = document.getElementById("cfgUrl").value.trim();
+    saved.apiUrl = cleanApi(document.getElementById("cfgUrl").value) || document.getElementById("cfgUrl").value.trim();
     saved.apiPass = document.getElementById("cfgPass").value;
     saved.me = document.getElementById("cfgMe").value;
     persist();
@@ -1280,8 +1288,8 @@ function renderSplit(){
     card.classList.remove("on"); renderMoney(); sync();
   });
   document.getElementById("cfgInvite").addEventListener("click", async () => {
-    const u = document.getElementById("cfgUrl").value.trim() || cfg().url;
-    if (!/^https:\/\/script\.google/.test(u)) { alert("請先填入同步網址（https://script.google.com/…/exec）。"); return; }
+    const u = cleanApi(document.getElementById("cfgUrl").value) || cfg().url;
+    if (!u) { alert("請先填入同步網址（https://script.google.com/…/exec）。"); return; }
     const link = location.origin + location.pathname + "#sync=" + encodeURIComponent(u);
     const title = (DB.settings || {})["旅程名稱"] || document.title;
     try { if (navigator.share) { await navigator.share({title, text: title + "（打開後輸入通關密碼）", url: link}); return; } } catch(e) { if (e && e.name === "AbortError") return; }
