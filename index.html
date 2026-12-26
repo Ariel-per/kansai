@@ -402,6 +402,9 @@ details.detail summary{cursor:pointer;color:var(--ink-soft);font-size:.85rem;mar
   html{scroll-behavior:auto}
 }
 .cfg-hint{margin:0 0 8px;padding:8px 10px;border-radius:12px;background:#FBEFD0;font-size:.8rem;line-height:1.5}
+.line{display:inline-block;border-radius:var(--r-sm);padding:1px 10px;font-size:.8rem;font-weight:700;color:#fff;border:2px solid var(--ink)}
+.line.plain{background:#fff;color:var(--ink)}
+.line-arrow{margin:0 2px;font-size:.75rem;color:#8a8280}
 </style>
 </head>
 <body>
@@ -695,6 +698,14 @@ const dayIcon = `<svg viewBox="0 0 72 56" aria-hidden="true">
   <circle cx="54" cy="16" r="6" fill="#F6D27A" stroke="#3E3A39" stroke-width="2.5"/></svg>`;
 
 // 沒填「到下個點地圖」時，自動用 Google 地圖規劃路線（優先用日文名稱，比較好搜尋）
+// 「路線」欄：每條線一個色塊；多段用 → 、 / ＋ 分開
+const LINE_COLORS = [[/御堂筋/, "#E5171F"], [/谷町/, "#7D499D"], [/四つ橋|四ツ橋/, "#0078BA"], [/中央線/, "#019A66"], [/千日前/, "#E44D93"], [/堺筋/, "#814721"], [/長堀|鶴見緑地/, "#A9CC51"],
+  [/近鐵|近鉄/, "#C8102E"], [/阪急/, "#6E1F23"], [/阪神/, "#F7A600"], [/京阪/, "#00824B"], [/南海|ラピート|Rapi/i, "#F08300"], [/JR/i, "#0072BC"], [/單軌|モノレール/, "#00A0DE"], [/纜車|ケーブル/, "#5C6B73"]];
+function lineHtml(t){
+  const parts = String(t || "").split(/\s*(?:→|->|＞|>|、|,|，|\/|／|＋|\+)\s*/).map(x => x.trim()).filter(Boolean);
+  return parts.map((x, i) => { const c = (LINE_COLORS.find(([re]) => re.test(x)) || [, ""])[1];
+    return (i ? `<span class="line-arrow">→</span>` : "") + `<span class="line${c ? "" : " plain"}"${c ? ` style="background:${c}"` : ""}>${esc(x)}</span>`; }).join("");
+}
 function gmapDir(a, b){
   const place = x => String(x.ko || x.name || "").trim();
   if (!place(a) || !place(b)) return "";
@@ -803,10 +814,11 @@ function show(i, quiet){
       </li>`;
       const nx = d.stops[k + 1];
       const mapUrl = s.map || (nx ? gmapDir(s, nx) : "");
-      const hasLeg = s.move || s.moveTime || mapUrl || s.moveNote;
+      const hasLeg = s.move || s.line || s.moveTime || mapUrl || s.moveNote;
       const leg = hasLeg && k < d.stops.length - 1 ? `
       <li class="leg"><div></div><div class="move">
         ${s.move ? `<span class="tag t-${esc(s.move)}">${esc(s.move)}</span>` : ""}
+        ${lineHtml(s.line)}
         ${s.moveTime ? `約 ${esc(s.moveTime)}` : ""}
         ${mapUrl ? `<a class="map-btn" href="${esc(mapUrl)}" target="_blank" rel="noopener">Google 導航</a>` : ""}
         ${s.moveNote ? `<div class="move-note">${linkify(s.moveNote)}</div>` : ""}
@@ -1433,7 +1445,7 @@ function applyDB(){
   itin.forEach(r => {
     const i = idx(r["日期"]); if (i < 0 || i >= n) return;
     days[i].stops.push({id: r.id, name: r["行程名稱"], arr: r["抵達時間"], dep: r["出發時間"], stay: r["停留時間"], hours: r["營業時間"],
-      cost: r["預計花費"], memo: r["備註"], ko: r["日文名稱"], move: r["交通方式"], moveTime: r["到下個點交通時間"], map: r["到下個點地圖"], moveNote: String(r["交通說明"] || "").trim(),
+      cost: r["預計花費"], memo: r["備註"], ko: r["日文名稱"], move: r["交通方式"], line: String(r["路線"] || "").trim(), moveTime: r["到下個點交通時間"], map: r["到下個點地圖"], moveNote: String(r["交通說明"] || "").trim(),
       todo: splitList(r["清單"]), done: isTrue(r["去過了"]), plan: String(r["方案"] || "").trim().toUpperCase().replace(/[^AB]/g, "")});
   });
   days.forEach(d => d.stops.sort((a, b) => (toMin(a.arr) ?? 9999) - (toMin(b.arr) ?? 9999)));
